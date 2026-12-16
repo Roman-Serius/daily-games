@@ -87,6 +87,7 @@
       <button class="btn lock" id="lockBtn">Lock in</button>
     </section>
 
+    <p class="kb-note" id="kbNote" hidden></p>
     <section class="keyboard" id="keyboard"></section>
   </main>
   </div>
@@ -107,10 +108,13 @@
         <li><span class="tile hit">T</span> this letter is in the cipher, right spot</li>
         <li><span class="tile near">B</span> in the cipher, wrong spot</li>
         <li><span class="tile miss">M</span> not in the cipher</li>
-        <li><span class="badge done">7 ↑</span> the real shift is higher</li>
-        <li><span class="badge done">20 ↓</span> the real shift is lower</li>
+        <li><span class="badge hot">4 🔥</span> hot: 1–2 away from the real shift</li>
+        <li><span class="badge warm">9 ☀️</span> warm: 3–6 away</li>
+        <li><span class="badge cold">20 ❄️</span> cold: 7 or more away</li>
         <li><span class="badge exact">13 ✓</span> you've cracked the shift</li>
       </ul>
+      <p class="muted">Distance is counted around the wheel, so it wraps: 25 and 1 are only 2 apart.
+        The hint never says which direction to go.</p>
       <label class="setting">
         <span>Colour-blind mode
           <small>Orange and blue tiles, with a bar for the right spot and a dot for the wrong spot.</small></span>
@@ -121,7 +125,9 @@
         Cipher gibberish in the wrong shift is rejected, and so is anything else
         that isn't a word. A rejected probe doesn't use a row, but it costs 5 points.</p>
       <p><b>Final answer.</b> Tap the row under the board (or press <kbd>Tab</kbd>)
-        and type the real, decoded word. You only get one try, and it ends the game.</p>
+        and type the real, decoded word. You only get one try, and it ends the game.
+        To help, you can type a shift there too: it isn't checked, it just decodes the
+        keyboard so each key shows what's known about that real letter at that shift.</p>
       <h3>Points</h3>
       <table class="points">
         <tr><td>Correct final answer</td><td>+100</td></tr>
@@ -135,7 +141,7 @@
         <tr><td>🔑 Cracked the key (hit the exact shift)</td><td>+25</td></tr>
         <tr><td>🕶️ No shift checks (never entered a shift guess)</td><td>+50</td></tr>
         <tr><td>📜 Speaks cipher (a probe accepted only in cipher)</td><td>+15</td></tr>
-        <tr><td>🙈 Ignored the signs (a shift guess the arrows already ruled out)</td><td>−10 each</td></tr>
+        <tr><td>🙈 Ignored the signs (a shift guess earlier hints already ruled out)</td><td>−10 each</td></tr>
         <tr><td>🗡️ Et tu? (probed the real answer instead of locking it in)</td><td>−15</td></tr>
         <tr><td>🚫 Barbarians at the gate (a probe rejected as not-a-word)</td><td>−5 each</td></tr>
         <tr><td>💀 Wrong final answer (no bonuses; rejections still count)</td><td>−25</td></tr>
@@ -146,6 +152,18 @@
         <a href="../contact/?game=caesarle">Tell me</a>.</p>
       <p class="muted">Keyboard: letters to type, digits for the shift,
         <kbd>Enter</kbd> to probe (shift optional), <kbd>Tab</kbd> to switch to the final answer.</p>
+    </div>
+  </div>
+
+  <div class="modal" id="shiftModal" role="dialog" aria-modal="true" aria-labelledby="shiftTitle">
+    <div class="card">
+      <h2 id="shiftTitle">What's your shift?</h2>
+      <p class="muted">Optional. It isn't checked: it just decodes the keyboard into real
+        letters while you type your answer. Greyed numbers are ruled out by your hints.</p>
+      <div class="shift-grid" id="shiftGrid"></div>
+      <div class="actions">
+        <button class="btn secondary" id="shiftSkip">Skip</button>
+      </div>
     </div>
   </div>
 
@@ -174,7 +192,7 @@
     <p>Caesarle is a free daily word game, like Wordle with a cipher twist. Each day's
       five-letter word is encrypted with a Caesar cipher, the code Julius Caesar used,
       where every letter shifts the same number of places along the alphabet. Probe the
-      hidden word with real words or with words written in the cipher, use the arrows to
+      hidden word with real words or with words written in the cipher, use hot and cold hints to
       find the shift, then lock in your answer. A new puzzle unlocks every day at midnight.</p>
     <p><a href="../">More daily games</a> · <a href="../contact/?game=caesarle">Suggest a word</a> · Made by <a href="https://romanserius.com/">Roman Serius</a></p>
   </footer>

@@ -111,6 +111,9 @@
 }
 .badge.pending { border-style: solid; border-color: var(--gold); color: var(--gold); }
 .badge.done { border-style: solid; border-color: var(--red); color: var(--ink); background: rgba(200,66,59,.18); }
+.badge.hot  { border-style: solid; border-color: var(--red);  color: var(--ink); background: rgba(200,66,59,.22); }
+.badge.warm { border-style: solid; border-color: var(--gold); color: var(--ink); background: rgba(227,180,72,.16); }
+.badge.cold { border-style: solid; border-color: #6f8fc9;     color: var(--ink); background: rgba(111,143,201,.16); }
 .badge.skip { border-style: solid; border-color: var(--panel-2); color: var(--muted); }
 .badge.exact { border-style: solid; border-color: var(--hit); background: var(--hit); color: var(--ink); }
 
@@ -247,3 +250,22 @@ kbd {
 
 /* Colour-blind mode: a loss shouldn't read as orange-ish like a win */
 html.cb .final-row.lost .tile { background: var(--miss); border-color: var(--red); }
+
+/* Final row shift badge + decoded keyboard */
+.final-row { align-items: center; }
+.final-row .badge { margin-left: 6px; min-width: 50px; height: 32px; }
+.kb-note { margin: 0; font-size: 0.78rem; color: var(--muted); text-align: center; min-height: 1em; }
+.keyboard.decoded .key:not(.wide):not(.digit) { box-shadow: inset 0 0 0 1px var(--gold); }
+.kb-note { margin-top: auto; }
+.kb-note + .keyboard { margin-top: 4px; }
+.kb-note[hidden] + .keyboard { margin-top: auto; }
+
+/* "What's your shift?" prompt when switching to the final answer */
+.shift-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 14px 0 6px; }
+.shift-pick {
+  height: 48px; border-radius: 10px; border: 1px solid var(--panel-2);
+  background: var(--panel-2); color: var(--ink); font: 700 1.1rem var(--mono); cursor: pointer;
+}
+.shift-pick:hover, .shift-pick.typed { border-color: var(--gold); color: var(--gold); }
+.shift-pick.out { opacity: 0.32; }
+.shift-pick.known { border-color: var(--hit); background: var(--hit); }

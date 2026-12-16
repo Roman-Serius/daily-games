@@ -52,6 +52,7 @@
   let current = "";
   let shiftStr = "";
   let finalStr = "";
+  let finalShiftStr = ""; // optional: only used to decode the keyboard
   let busy = false;
 
   // ---------- rules ----------
@@ -72,7 +73,13 @@
     return res;
   }
   // Shift checks are optional: a probe with no shift guess has shift === null.
-  const arrow = (k) => (k == null ? "none" : k === shift ? "exact" : k < shift ? "up" : "down");
+  // Shift hint: how far the guess is from the real shift AROUND THE WHEEL
+  // (it wraps, so 25 and 1 are 2 apart). No direction, so there's no fixed
+  // best opening guess; players triangulate instead of binary-searching.
+  //   exact 0 · hot 1–2 · warm 3–6 · cold 7–13
+  const wheelDist = (a, b) => { const d = Math.abs(a - b) % 26; return Math.min(d, 26 - d); };
+  const band = (d) => (d === 0 ? "exact" : d <= 2 ? "hot" : d <= 6 ? "warm" : "cold");
+  const arrow = (k) => (k == null ? "none" : band(wheelDist(k, shift)));
 
   // A probe is a real word, or a real word written in today's shift.
   function classify(word) {
@@ -81,16 +88,11 @@
     return null;
   }
 
-  // Was shift guess k already ruled out by earlier arrows?
+  // Was shift guess k already ruled out by earlier hints? It is if, had k been
+  // the real shift, some earlier guess would have got a different hint.
   function ruledOut(k, earlier) {
     if (k == null) return false;
-    return earlier.some((p) => {
-      if (p.shift == null) return false;
-      const a = arrow(p.shift);
-      if (a === "exact") return k !== p.shift;
-      if (a === "up") return k <= p.shift;
-      return k >= p.shift;
-    });
+    return earlier.some((p) => p.shift != null && band(wheelDist(p.shift, k)) !== arrow(p.shift));
   }
 
   function points() {
@@ -131,10 +133,10 @@
       row.innerHTML = "<span class='tile'></span>".repeat(LEN) + "<span class='badge'></span>";
       boardEl.appendChild(row);
     }
-    finalEl.innerHTML = "<span class='tile'></span>".repeat(LEN);
+    finalEl.innerHTML = "<span class='tile'></span>".repeat(LEN) + "<span class='badge'></span>";
   }
 
-  const ARROW = { exact: "✓", up: "↑", down: "↓", none: "" };
+  const ARROW = { exact: "✓", hot: "🔥", warm: "☀️", cold: "❄️", none: "" };
 
   function paintProbe(r, p, animate) {
     const row = boardEl.children[r];
@@ -148,7 +150,7 @@
     const b = row.children[LEN];
     const a = arrow(p.shift);
     const go = () => {
-      b.className = `badge ${a === "exact" ? "exact" : a === "none" ? "skip" : "done"}`;
+      b.className = `badge ${a === "none" ? "skip" : a}`;
       b.textContent = a === "none" ? "—" : `${p.shift} ${ARROW[a]}`;
     };
     animate ? setTimeout(go, LEN * 160) : go();
@@ -169,16 +171,22 @@
       b.className = `badge${mode === "probe" ? " pending" : ""}`;
       b.textContent = shiftStr ? `${shiftStr} ?` : mode === "probe" ? "shift" : "";
     }
-    // final row
+    // final row: five letters + a shift badge
     const word = state.final || finalStr;
-    [...finalEl.children].forEach((t, i) => {
+    [...finalEl.querySelectorAll(".tile")].forEach((t, i) => {
       t.textContent = word[i] || "";
       t.className = `tile${word[i] ? " filled" : ""}`;
     });
+    // Optional shift box: it only decodes the keyboard, it isn't checked
+    const fb = finalEl.querySelector(".badge");
+    fb.hidden = state.status !== "playing";
+    fb.className = `badge${mode === "final" ? " pending" : ""}`;
+    fb.textContent = finalShiftStr || "shift";
     finalEl.classList.toggle("active", mode === "final" && state.status === "playing");
     finalEl.classList.toggle("won", state.status === "won");
     finalEl.classList.toggle("lost", state.status === "lost");
     $("lockBtn").disabled = state.status !== "playing" || (mode === "final" && finalStr.length < LEN);
+    paintKeyboard();
     $("lockBtn").textContent = mode === "final" || state.status !== "playing" ? "Lock in" : "Final answer…";
   }
 
@@ -202,10 +210,24 @@
         if (!best[ch] || rank[cls] > rank[best[ch]]) best[ch] = cls;
       })
     );
+    // While typing the final answer with a shift, show what's known about each
+    // REAL letter: plain letter p is shown with the colour of cipher letter p + shift.
+    const k = mode === "final" && state.status === "playing" && finalShiftStr ? parseInt(finalShiftStr, 10) : 0;
+    kbEl.classList.toggle("decoded", !!k);
     kbEl.querySelectorAll(".key[data-key]").forEach((el) => {
+      const key = el.dataset.key;
       el.classList.remove("hit", "near", "miss");
-      if (best[el.dataset.key]) el.classList.add(best[el.dataset.key]);
+      if (!/^[a-z]$/.test(key)) return;
+      const st = best[k ? rot(key, k) : key];
+      if (st) el.classList.add(st);
     });
+    const note = $("kbNote");
+    if (note) {
+      note.hidden = !(mode === "final" && state.status === "playing" && state.probes.length);
+      note.textContent = k
+        ? `Keyboard decoded with shift ${k}: these are the real letters`
+        : "Optional: type a shift to decode the keyboard into real letters";
+    }
   }
 
   function toast(msg, ms = 1700) {
@@ -222,11 +244,44 @@
     el.classList.add("shake");
   }
 
+  // Typing digits into a shift box: "1" then "7" -> 17; "3" then "7" -> 7 (37 is too big).
+  function addDigit(prev, key) {
+    const next = prev + key;
+    const n = parseInt(next, 10);
+    if (next.length <= 2 && n >= 1 && n <= 25) return String(n);
+    return key !== "0" ? key : prev;
+  }
+
   // ---------- input ----------
   function setMode(m) {
     if (state.status !== "playing") return;
     if (m === "probe" && state.probes.length >= ROWS) return;
+    const entering = m === "final" && mode !== "final";
     mode = m;
+    paintInput();
+    if (entering) askShift();
+  }
+
+  // Switching to the final answer asks for a shift straight away (optional;
+  // it only decodes the keyboard). Asked once per visit if skipped.
+  let shiftAsked = false;
+  let shiftTyped = "";
+  function askShift() {
+    if (finalShiftStr || shiftAsked || state.status !== "playing") return;
+    shiftAsked = true;
+    shiftTyped = "";
+    const known = state.probes.find((p) => p.shift != null && arrow(p.shift) === "exact");
+    $("shiftGrid").innerHTML = Array.from({ length: 25 }, (_, i) => {
+      const k = i + 1;
+      const out = ruledOut(k, state.probes);
+      const cls = known && known.shift === k ? " known" : out ? " out" : "";
+      return `<button class="shift-pick${cls}" data-shift="${k}">${k}</button>`;
+    }).join("");
+    $("shiftModal").classList.add("open");
+  }
+  function pickShift(k) {
+    finalShiftStr = k ? String(k) : "";
+    $("shiftModal").classList.remove("open");
     paintInput();
   }
 
@@ -236,7 +291,10 @@
 
     if (mode === "final") {
       if (key === "enter") return askLockIn();
-      if (key === "back") finalStr = finalStr.slice(0, -1);
+      if (key === "back") {
+        if (finalShiftStr) finalShiftStr = finalShiftStr.slice(0, -1);
+        else finalStr = finalStr.slice(0, -1);
+      } else if (/^[0-9]$/.test(key)) finalShiftStr = addDigit(finalShiftStr, key);
       else if (/^[a-z]$/.test(key) && finalStr.length < LEN) finalStr += key;
       return paintInput();
     }
@@ -246,10 +304,7 @@
       if (shiftStr) shiftStr = shiftStr.slice(0, -1);
       else current = current.slice(0, -1);
     } else if (/^[0-9]$/.test(key)) {
-      const next = shiftStr + key;
-      const n = parseInt(next, 10);
-      if (next.length <= 2 && n >= 1 && n <= 25) shiftStr = String(n);
-      else if (key !== "0") shiftStr = key; // start over, e.g. "3" then "7" -> 37 is too big -> "7"
+      shiftStr = addDigit(shiftStr, key);
     } else if (/^[a-z]$/.test(key) && current.length < LEN) {
       current += key;
     }
@@ -282,6 +337,7 @@
       if (state.probes.length >= ROWS) {
         mode = "final";
         toast("Out of probes. Time to lock in.");
+        setTimeout(askShift, 400);
       }
       paintInput();
     }, LEN * 160 + 220);
@@ -323,6 +379,18 @@
     // typing in the wheel's word box or turning the wheel shouldn't type into the board
     if (e.target.closest && e.target.closest(".wheel input, .wheel-stage")) return;
     if (e.key === "Escape" && $("wheelPanel").classList.contains("open")) return toggleWheel(false);
+    if ($("shiftModal").classList.contains("open")) {
+      e.preventDefault();
+      if (/^[0-9]$/.test(e.key)) {
+        shiftTyped = addDigit(shiftTyped, e.key);
+        $("shiftGrid").querySelectorAll(".shift-pick").forEach((b) => b.classList.toggle("typed", b.dataset.shift === shiftTyped));
+      } else if (e.key === "Backspace") {
+        shiftTyped = shiftTyped.slice(0, -1);
+        $("shiftGrid").querySelectorAll(".shift-pick").forEach((b) => b.classList.toggle("typed", b.dataset.shift === shiftTyped));
+      } else if (e.key === "Enter") pickShift(shiftTyped);
+      else if (e.key === "Escape") pickShift("");
+      return;
+    }
     if ($("confirmModal").classList.contains("open")) {
       if (e.key === "Enter") { e.preventDefault(); lockIn(); }
       if (e.key === "Escape") closeModals();
@@ -344,6 +412,11 @@
   finalEl.addEventListener("click", () => setMode("final"));
   boardEl.addEventListener("click", () => setMode("probe"));
   $("lockBtn").addEventListener("click", (e) => { e.currentTarget.blur(); askLockIn(); });
+  $("shiftGrid").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-shift]");
+    if (b) pickShift(b.dataset.shift);
+  });
+  $("shiftSkip").addEventListener("click", () => pickShift(""));
   $("confirmYes").addEventListener("click", lockIn);
 
   // ---------- modals ----------
@@ -364,7 +437,7 @@
     const emoji = Daily.colorBlind && Daily.colorBlind()
       ? { hit: "🟧", near: "🟦", miss: "⬛" }
       : { hit: "🟩", near: "🟨", miss: "⬛" };
-    const arr = { exact: "✅", up: "⬆️", down: "⬇️", none: "▪️" };
+    const arr = { exact: "✅", hot: "🔥", warm: "☀️", cold: "❄️", none: "▪️" };
     const rows = state.probes.map((p) => colors(p.word).map((c) => emoji[c]).join("") + " " + arr[arrow(p.shift)]);
     const badges = items.map(([l]) => l.match(/^\p{Extended_Pictographic}/u)?.[0]).filter(Boolean).join("");
     const end = state.status === "won" ? `🔓 Cracked${badges ? " · " + badges : ""}` : "💀 Wrong answer";
