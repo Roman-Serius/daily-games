@@ -267,5 +267,3 @@ html.cb .final-row.lost .tile { background: var(--miss); border-color: var(--red
   background: var(--panel-2); color: var(--ink); font: 700 1.1rem var(--mono); cursor: pointer;
 }
 .shift-pick:hover, .shift-pick.typed { border-color: var(--gold); color: var(--gold); }
-.shift-pick.out { opacity: 0.32; }
-.shift-pick.known { border-color: var(--hit); background: var(--hit); }

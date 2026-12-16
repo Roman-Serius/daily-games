@@ -270,13 +270,10 @@
     if (finalShiftStr || shiftAsked || state.status !== "playing") return;
     shiftAsked = true;
     shiftTyped = "";
-    const known = state.probes.find((p) => p.shift != null && arrow(p.shift) === "exact");
-    $("shiftGrid").innerHTML = Array.from({ length: 25 }, (_, i) => {
-      const k = i + 1;
-      const out = ruledOut(k, state.probes);
-      const cls = known && known.shift === k ? " known" : out ? " out" : "";
-      return `<button class="shift-pick${cls}" data-shift="${k}">${k}</button>`;
-    }).join("");
+    // Plain 1–25: working out which shifts are still possible is the player's job
+    $("shiftGrid").innerHTML = Array.from({ length: 25 }, (_, i) =>
+      `<button class="shift-pick" data-shift="${i + 1}">${i + 1}</button>`
+    ).join("");
     $("shiftModal").classList.add("open");
   }
   function pickShift(k) {
