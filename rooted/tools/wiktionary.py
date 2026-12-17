@@ -21,7 +21,10 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 ROOT = HERE.parent
-HUNSPELL = Path("/usr/share/hunspell/en_US.dic")
+# English word list: a copy in tools/data/hunspell/ wins, else the system one.
+HUNSPELL = next((p for p in (Path(__file__).resolve().parent / "data" / "hunspell" / "en_US.dic",
+                             Path("/usr/share/hunspell/en_US.dic")) if p.exists()),
+                Path("/usr/share/hunspell/en_US.dic"))
 
 AFFIX_TEMPLATES = {"affix", "af", "prefix", "pre", "suffix", "suf", "confix", "con", "compound", "com", "surf"}
 ETYMON_TEMPLATES = {"der", "inh", "bor", "lbor", "der+", "inh+", "bor+", "slbor", "obor", "ubor", "lbor+", "m", "l"}

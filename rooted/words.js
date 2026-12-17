@@ -1271,3 +1271,17 @@ mega._l.odon=odont tele.path.ic man._i._pul.ate man._i._pul.ation=ion
 pot=potat.able pot=potat.ion pot=potat._ation cur=cura.able in=inN.cur=cura.able
 pre._medit.ate pre._medit.ation=ion flor._esc.ent fluor=flu._esc.ent fluor=flu._esc.ence=ence
 `;
+
+// ---- eighth batch (Dec 16, 2026): live-sheet sweep ----
+Object.assign(window.ROOTED_PARTS, {
+  cardo:  ["r", "cardin", "hinge, pivot", "Latin cardo, cardinis"],
+});
+window.ROOTED_WORDS += `
+de.script=scrib.ion=ion de.script=scrib.ive in=inI.script=scrib.ion=ion trans.script=scrib.ion=ion trans.scrib._e
+_non.de.script=scrib con.script=scrib con.script=scrib.ion=ion scrib._ble
+_histo.gram=graph _mamm._o.gram=graph _dodeca.hedr._on _icosa.hedr._on
+para.meter=metr _odo.meter=metr pent._a.meter=metr hex._a.meter=metr tri.meter=metr dec._i.meter=metr
+auto.mot=mov.ive auto._maton auto.log._ous _sui.cid._e _fore.father
+ped=paed._i.atr=iatr.ist quadr._at.ic quadr._at.ure=ure a=an.gon.ic iso.gon poly._cule
+cardin=cardo.al
+`;
