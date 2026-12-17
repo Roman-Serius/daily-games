@@ -497,7 +497,7 @@ def good(d, segs):
     return any(d.parts[p]["kind"] == "r" for p in ids)
 
 GROW_CYCLES = 3
-GROW_MIN = 3          # a lemma must block this many entries to become a new root
+GROW_MIN = 2          # a lemma must block this many entries to become a new root
 
 def grow_parts(d, gloss_for, new_parts):
     """Turn the Latin/Greek lemmas that block the most words into new roots."""
@@ -545,6 +545,7 @@ DERIVE_SUFFIX = {"ion": "ion", "ation": "ion", "ist": "ist", "ism": "ism", "ize"
                  "ive": "ive", "ous": "ous", "ment": "ment", "able": "able", "ible": "able", "ence": "ence",
                  "ance": "ence", "ent": "ent", "ant": "ent", "ure": "ure", "ory": "ory", "ic": "ic", "al": "al",
                  "ical": None, "ian": "ian", "ate": "ate", "er": "er", "or": "er"}
+GREEK_Y = re.compile(r"(log|graph|nom|path|metr|scop|phon|ton|chrom|nym|typ|chron|math|top|tom|gam|soph|arch|crac|cop|ped|the)y$")
 # Ending swaps: (last piece id, its text) -> possible replacement endings.
 SWAPS = {
     ("y", "y"):       [[("ist", "ist")], [("ic", "ic")], [("ic", "ic"), ("al", "al")], [("ism", "ism")]],
@@ -552,9 +553,15 @@ SWAPS = {
     ("ent", "ant"):   [[("ance", "ence")], [("ancy", "ence")]],
     ("ence", "ence"): [[("ent", "ent")]],
     ("ence", "ance"): [[("ant", "ent")]],
-    ("ist", "ist"):   [[("ism", "ism")]],
     ("ism", "ism"):   [[("ist", "ist")]],
-    ("ic", "ic"):     [[("ism", "ism")], [("ist", "ist")]],
+    ("ic", "ic"):     [[("ism", "ism")], [("ist", "ist")], [("y", "y")]],
+    ("ist", "ist"):   [[("ism", "ism")], [("y", "y")]],
+    ("ive", "ive"):   [[("ion", "ion")]],                      # destructive -> destruction
+    ("ion", "ion"):   [[("ive", "ive")], [("or", "er")], [("ory", "ory")]],
+    ("or", "er"):     [[("ion", "ion")], [("ive", "ive")]],    # inspector -> inspection
+    ("able", "able"): [[("abil", "able"), ("ity", "ity")]],     # probable -> probability
+    ("able", "ible"): [[("ibil", "able"), ("ity", "ity")]],     # visible -> visibility
+    ("ize", "ize"):   [[("iz", "ize"), ("ation", "ion")]],      # civilize -> civilization
 }
 DERIVE_PREFIX = ["re", "un", "dis", "pre", "de", "inter", "super", "sub", "trans", "anti", "co", "semi",
                  "hyper", "hypo", "counter", "multi", "over", "mis", "non", "pro", "post", "ex"]
@@ -627,6 +634,8 @@ def derive(d, added, skip, entries):
                     w = base[: len(base) - len(from_text)] + "".join(t for t, _ in tail)
                     if w in d.words or w in new or w in skip or w not in hun:
                         continue
+                    if tail == [("y", "y")] and not (len(w) >= 7 and GREEK_Y.search(w)):
+                        continue      # holistic -> holy, artist -> arty: only Greek -logy, -graphy, -nomy...
                     if w in entries and not mentions(entries[w], base, *(t for t, _ in tail), *("-" + t for t, _ in tail),
                                                      base[: len(base) - len(from_text)]):
                         # Wiktionary often says neuro- + -logist rather than neurology + -ist: accept that too
@@ -656,7 +665,7 @@ def build():
     skip = set()
     sk = HERE / "wiki-skip.txt"
     if sk.exists():
-        skip = {l.split("#")[0].strip() for l in sk.read_text().splitlines()} - {""}
+        skip = {w for l in sk.read_text().splitlines() for w in l.split("#")[0].split()}
     entries = defaultdict(list)
     all_entries = defaultdict(list)
     for line in open(DATA / "en-etym.jsonl", encoding="utf-8"):

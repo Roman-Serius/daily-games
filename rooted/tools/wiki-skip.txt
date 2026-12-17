@@ -1,1 +1,7 @@
 # Words the Wiktionary import should leave out (one per line, # for comments)
+# Dec 16, 2026: wrong root groupings from smaller word families
+cablecast caster castor colorcast sportscast sportscaster webcast
+incubus dole fell fellable felon fetor funiculus luxation catafalque
+mulatto orc orca plage prosenchyma musette aliunde undine
+sere serologic serological serologist serology serotherapy insert insertion preinsert
+template trite triter
